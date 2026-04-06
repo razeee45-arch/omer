@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ספירת העומר</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Hebrew:wght@300;400;600;700;900&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Serif Hebrew', serif;
+    background: #ede8df;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.2rem 1rem 3rem;
+  }
+
+  h1 { font-size: 1.3rem; color: #6b4f2a; margin-bottom: 0.15rem; font-weight: 700; }
+  .sub { font-size: 0.8rem; color: #b09070; margin-bottom: 1rem; text-align: center; }
+
+  .hint-box {
+    background: #fff8ee;
+    border: 1px solid #e2c88a;
+    border-radius: 10px;
+    padding: 0.7rem 1rem;
+    font-size: 0.82rem;
+    color: #7a5a30;
+    text-align: center;
+    margin-bottom: 1rem;
+    width: 100%;
+    max-width: 480px;
+    line-height: 1.5;
+  }
+  .hint-box strong { color: #c9a84c; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  select {
+    background: white;
+    border: 1px solid #d4b896;
+    border-radius: 8px;
+    padding: 0.5rem 0.9rem;
+    font-family: inherit;
+    font-size: 1rem;
+    color: #4a3520;
+  }
+  .btn {
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+  }
+  .btn-sec { background: white; color: #6b4f2a; border: 1px solid #d4b896; }
+  .btn-sec:hover { background: #fdf6ee; }
+
+  .img-wrap {
+    width: 100%;
+    max-width: 480px;
+    margin-bottom: 0.6rem;
+  }
+  #omerImg {
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.13);
+    display: block;
+    -webkit-touch-callout: default;
+  }
+
+  .save-hint {
+    text-align: center;
+    font-size: 0.78rem;
+    color: #b09070;
+    margin-bottom: 1.2rem;
+  }
+
+  .grid-title { font-size: 0.82rem; color: #9a7a55; margin-bottom: 0.5rem; width: 100%; max-width: 480px; }
+  .days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 0.28rem;
+    width: 100%;
+    max-width: 480px;
+  }
+  .d {
+    background: white;
+    border: 1px solid #e8d8c4;
+    border-radius: 7px;
+    color: #6b4f2a;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    padding: 0.48rem 0;
+    cursor: pointer;
+    transition: all 0.12s;
+    text-align: center;
+  }
+  .d:hover { background: #fdf0dc; border-color: #c9a84c; }
+  .d.active { background: #c9a84c; color: white; border-color: #c9a84c; }
+
+  .toast {
+    display: none;
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #4a7c4e;
+    color: white;
+    padding: 0.5rem 1.4rem;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    z-index: 99;
+  }
+</style>
+</head>
+<body>
+
+<h1>✡️ ספירת העומר תשפ״ו</h1>
+<p class="sub">בחר יום — לחץ לחיצה ארוכה על התמונה לשמירה</p>
+
+<div class="hint-box">
+  📱 <strong>על מובייל:</strong> לחץ לחיצה ארוכה על התמונה ← "שמור תמונה"<br>
+  ולאחר מכן שלח מהגלריה לווצאפ
+</div>
+
+<div class="controls">
+  <button class="btn btn-sec" onclick="go(-1)">◀</button>
+  <select id="sel" onchange="render(+this.value)"></select>
+  <button class="btn btn-sec" onclick="go(1)">▶</button>
+</div>
+
+<div class="img-wrap">
+  <img id="omerImg" src="" alt="ספירת העומר" />
+</div>
+<div class="save-hint">👆 לחץ לחיצה ארוכה על התמונה לשמירה</div>
+
+<div class="grid-title">כל 49 הימים:</div>
+<div class="days-grid" id="grid"></div>
+
+<canvas id="c" width="1080" height="1080" style="display:none"></canvas>
+<div class="toast" id="toast">✅ הורד!</div>
+
+<script>
+// ── EXACT NUSACH for all 49 days ──
+// line1 = main ספירה line, line2 = שהם... line (empty for days 1-6)
+const OMER = [
+  null, // index 0 unused
+  // 1-6: ימים בלבד
+  {l1:'הַיּוֹם יוֹם אֶחָד לָעֹמֶר', l2:''},
+  {l1:'הַיּוֹם שְׁנֵי יָמִים לָעֹמֶר', l2:''},
+  {l1:'הַיּוֹם שְׁלֹשָׁה יָמִים לָעֹמֶר', l2:''},
+  {l1:'הַיּוֹם אַרְבָּעָה יָמִים לָעֹמֶר', l2:''},
+  {l1:'הַיּוֹם חֲמִשָּׁה יָמִים לָעֹמֶר', l2:''},
+  {l1:'הַיּוֹם שִׁשָּׁה יָמִים לָעֹמֶר', l2:''},
+  // 7
+  {l1:'הַיּוֹם שִׁבְעָה יָמִים לָעֹמֶר', l2:'שֶׁהֵם שָׁבוּעַ אֶחָד לָעֹמֶר'},
+  // 8-13
+  {l1:'הַיּוֹם שְׁמוֹנָה יָמִים לָעֹמֶר', l2:'שֶׁהֵם שָׁבוּעַ אֶחָד וְיוֹם אֶחָד לָעֹמֶר'},
+  {l1:'הַיּוֹם תִּשְׁעָה יָמִים לָעֹמֶר', l2:'שֶׁהֵם שָׁבוּעַ אֶחָד וּשְׁנֵי יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם עֲשָׂרָה יָמִים לָעֹמֶר', l2:'שֶׁהֵם שָׁבוּעַ אֶחָד וּשְׁלֹשָׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם אַחַד עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שָׁבוּעַ אֶחָד וְאַרְבָּעָה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁנֵים עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שָׁבוּעַ אֶחָד וַחֲמִשָּׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁלֹשָׁה עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שָׁבוּעַ אֶחָד וְשִׁשָּׁה יָמִים לָעֹמֶר'},
+  // 14
+  {l1:'הַיּוֹם אַרְבָּעָה עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁנֵי שָׁבוּעוֹת לָעֹמֶר'},
+  // 15-20
+  {l1:'הַיּוֹם חֲמִשָּׁה עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁנֵי שָׁבוּעוֹת וְיוֹם אֶחָד לָעֹמֶר'},
+  {l1:'הַיּוֹם שִׁשָּׁה עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁנֵי שָׁבוּעוֹת וּשְׁנֵי יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שִׁבְעָה עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁנֵי שָׁבוּעוֹת וּשְׁלֹשָׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁמוֹנָה עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁנֵי שָׁבוּעוֹת וְאַרְבָּעָה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם תִּשְׁעָה עָשָׂר יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁנֵי שָׁבוּעוֹת וַחֲמִשָּׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם עֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁנֵי שָׁבוּעוֹת וְשִׁשָּׁה יָמִים לָעֹמֶר'},
+  // 21
+  {l1:'הַיּוֹם אֶחָד וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁלֹשָׁה שָׁבוּעוֹת לָעֹמֶר'},
+  // 22-27
+  {l1:'הַיּוֹם שְׁנַיִם וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁלֹשָׁה שָׁבוּעוֹת וְיוֹם אֶחָד לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁלֹשָׁה וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁלֹשָׁה שָׁבוּעוֹת וּשְׁנֵי יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם אַרְבָּעָה וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁלֹשָׁה שָׁבוּעוֹת וּשְׁלֹשָׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם חֲמִשָּׁה וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁלֹשָׁה שָׁבוּעוֹת וְאַרְבָּעָה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שִׁשָּׁה וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁלֹשָׁה שָׁבוּעוֹת וַחֲמִשָּׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שִׁבְעָה וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שְׁלֹשָׁה שָׁבוּעוֹת וְשִׁשָּׁה יָמִים לָעֹמֶר'},
+  // 28
+  {l1:'הַיּוֹם שְׁמוֹנָה וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם אַרְבָּעָה שָׁבוּעוֹת לָעֹמֶר'},
+  // 29-34
+  {l1:'הַיּוֹם תִּשְׁעָה וְעֶשְׂרִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם אַרְבָּעָה שָׁבוּעוֹת וְיוֹם אֶחָד לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם אַרְבָּעָה שָׁבוּעוֹת וּשְׁנֵי יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם אֶחָד וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם אַרְבָּעָה שָׁבוּעוֹת וּשְׁלֹשָׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁנַיִם וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם אַרְבָּעָה שָׁבוּעוֹת וְאַרְבָּעָה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁלֹשָׁה וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם אַרְבָּעָה שָׁבוּעוֹת וַחֲמִשָּׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם אַרְבָּעָה וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם אַרְבָּעָה שָׁבוּעוֹת וְשִׁשָּׁה יָמִים לָעֹמֶר'},
+  // 35
+  {l1:'הַיּוֹם חֲמִשָּׁה וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם חֲמִשָּׁה שָׁבוּעוֹת לָעֹמֶר'},
+  // 36-41
+  {l1:'הַיּוֹם שִׁשָּׁה וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם חֲמִשָּׁה שָׁבוּעוֹת וְיוֹם אֶחָד לָעֹמֶר'},
+  {l1:'הַיּוֹם שִׁבְעָה וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם חֲמִשָּׁה שָׁבוּעוֹת וּשְׁנֵי יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁמוֹנָה וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם חֲמִשָּׁה שָׁבוּעוֹת וּשְׁלֹשָׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם תִּשְׁעָה וּשְׁלֹשִׁים יוֹם לָעֹמֶר', l2:'שֶׁהֵם חֲמִשָּׁה שָׁבוּעוֹת וְאַרְבָּעָה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם אַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם חֲמִשָּׁה שָׁבוּעוֹת וַחֲמִשָּׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם אֶחָד וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם חֲמִשָּׁה שָׁבוּעוֹת וְשִׁשָּׁה יָמִים לָעֹמֶר'},
+  // 42
+  {l1:'הַיּוֹם שְׁנַיִם וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁשָּׁה שָׁבוּעוֹת לָעֹמֶר'},
+  // 43-48
+  {l1:'הַיּוֹם שְׁלֹשָׁה וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁשָּׁה שָׁבוּעוֹת וְיוֹם אֶחָד לָעֹמֶר'},
+  {l1:'הַיּוֹם אַרְבָּעָה וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁשָּׁה שָׁבוּעוֹת וּשְׁנֵי יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם חֲמִשָּׁה וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁשָּׁה שָׁבוּעוֹת וּשְׁלֹשָׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שִׁשָּׁה וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁשָּׁה שָׁבוּעוֹת וְאַרְבָּעָה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שִׁבְעָה וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁשָּׁה שָׁבוּעוֹת וַחֲמִשָּׁה יָמִים לָעֹמֶר'},
+  {l1:'הַיּוֹם שְׁמוֹנָה וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁשָּׁה שָׁבוּעוֹת וְשִׁשָּׁה יָמִים לָעֹמֶר'},
+  // 49
+  {l1:'הַיּוֹם תִּשְׁעָה וְאַרְבָּעִים יוֹם לָעֹמֶר', l2:'שֶׁהֵם שִׁבְעָה שָׁבוּעוֹת לָעֹמֶר'},
+];
+
+const WEEKS = ['חסד','גבורה','תפארת','נצח','הוד','יסוד','מלכות'];
+function sfira(n) {
+  const w = Math.ceil(n/7)-1, d = (n-1)%7;
+  return `${WEEKS[d]} שב${WEEKS[w]}`;
+}
+
+let cur = 1;
+const cv = document.getElementById('c');
+const cx = cv.getContext('2d');
+const F = "'Noto Serif Hebrew', serif";
+
+function draw(n) {
+  const W=1080, H=1080;
+  cx.clearRect(0,0,W,H);
+
+  // BG
+  cx.fillStyle='#faf6f0'; cx.fillRect(0,0,W,H);
+  const wash=cx.createLinearGradient(0,0,0,H);
+  wash.addColorStop(0,'rgba(201,168,76,0.08)');
+  wash.addColorStop(1,'rgba(180,140,60,0.04)');
+  cx.fillStyle=wash; cx.fillRect(0,0,W,H);
+
+  // Outer border
+  cx.strokeStyle='rgba(180,140,60,0.4)'; cx.lineWidth=3;
+  cx.strokeRect(38,38,W-76,H-76);
+  // Inner border
+  cx.strokeStyle='rgba(180,140,60,0.15)'; cx.lineWidth=1.5;
+  cx.strokeRect(52,52,W-104,H-104);
+
+  cx.textAlign='center';
+
+  // ── BLESSING ──
+  cx.fillStyle='#4a3518';
+  cx.font=`500 44px ${F}`;
+  cx.fillText('בָּרוּךְ אַתָּה ה׳ אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם', W/2, 150);
+  cx.font=`400 41px ${F}`;
+  cx.fillStyle='#5c4425';
+  cx.fillText('אֲשֶׁר קִדְּשָׁנוּ בְּמִצְוֹתָיו', W/2, 204);
+  cx.fillText('וְצִוָּנוּ עַל סְפִירַת הָעֹמֶר', W/2, 254);
+
+  // Divider
+  cx.strokeStyle='rgba(180,140,60,0.3)'; cx.lineWidth=1.5;
+  cx.beginPath(); cx.moveTo(W/2-180,278); cx.lineTo(W/2+180,278); cx.stroke();
+
+  // ── "היום" ──
+  cx.fillStyle='#9a7040';
+  cx.font=`300 52px ${F}`;
+  cx.fillText('הַיּוֹם', W/2, 345);
+
+  // ── NUMBER (smaller than before) ──
+  cx.save();
+  cx.shadowColor='rgba(180,130,40,0.22)'; cx.shadowBlur=28;
+  cx.fillStyle='#c9a84c';
+  cx.font=`900 ${n>=10?'210':'240'}px ${F}`;
+  cx.fillText(n.toString(), W/2, 560);
+  cx.restore();
+
+  // ── OMER LINE 1 ──
+  const o = OMER[n];
+  cx.fillStyle='#3a2810';
+  cx.font=`700 50px ${F}`;
+  cx.fillText(o.l1, W/2, 638);
+
+  // ── OMER LINE 2 (שהם...) ──
+  if (o.l2) {
+    cx.fillStyle='#7a5830';
+    cx.font=`400 42px ${F}`;
+    cx.fillText(o.l2, W/2, 692);
+  }
+
+  // Sfira
+  cx.fillStyle='#b08840';
+  cx.font=`300 36px ${F}`;
+  cx.fillText(sfira(n), W/2, o.l2 ? 740 : 700);
+
+  // Divider
+  const divY = o.l2 ? 768 : 728;
+  cx.strokeStyle='rgba(180,140,60,0.25)'; cx.lineWidth=1.2;
+  cx.beginPath(); cx.moveTo(W/2-260,divY); cx.lineTo(W/2+260,divY); cx.stroke();
+
+  // ── HARACHAMAN ──
+  cx.fillStyle='#5a4025';
+  cx.font=`400 42px ${F}`;
+  cx.fillText('הָרַחֲמָן הוּא יַחֲזִיר לָנוּ', W/2, divY+62);
+  cx.fillText('עֲבוֹדַת בֵּית הַמִּקְדָּשׁ לִמְקוֹמָהּ', W/2, divY+112);
+  cx.font=`400 40px ${F}`;
+  cx.fillStyle='#6b5030';
+  cx.fillText('בִּמְהֵרָה בְיָמֵינוּ אָמֵן סֶלָה', W/2, divY+160);
+
+  // Divider
+  cx.strokeStyle='rgba(180,140,60,0.18)'; cx.lineWidth=1;
+  cx.beginPath(); cx.moveTo(W/2-220,divY+186); cx.lineTo(W/2+220,divY+186); cx.stroke();
+
+  // ── IDF ──
+  cx.fillStyle='#7a6040';
+  cx.font=`400 34px ${F}`;
+  cx.fillText('🇮🇱  לְהַצְלָחַת חַיָּלֵי צְבָא הֲגַנָּה לְיִשְׂרָאֵל  🇮🇱', W/2, divY+228);
+
+  // Footer
+  cx.fillStyle='rgba(154,112,64,0.38)';
+  cx.font=`300 27px ${F}`;
+  cx.fillText('סְפִירַת הָעֹמֶר תשפ״ו', W/2, divY+272);
+}
+
+function render(n) {
+  cur = n;
+  document.getElementById('sel').value = n;
+  document.querySelectorAll('.d').forEach(b => b.classList.toggle('active', +b.dataset.n === n));
+  draw(n);
+  document.getElementById('omerImg').src = cv.toDataURL('image/png');
+}
+
+function go(d) { const v=cur+d; if(v>=1&&v<=49) render(v); }
+
+function init() {
+  const sel = document.getElementById('sel');
+  for(let i=1;i<=49;i++){
+    const o=document.createElement('option');
+    o.value=i; o.textContent=`יום ${i}`; sel.appendChild(o);
+  }
+  const grid = document.getElementById('grid');
+  for(let i=1;i<=49;i++){
+    const b=document.createElement('button');
+    b.className='d'; b.dataset.n=i; b.textContent=i;
+    b.onclick=()=>render(i); grid.appendChild(b);
+  }
+  const start=new Date(2026,3,2);
+  const now=new Date();
+  const diff=Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate())-start)/86400000);
+  render((diff>=0&&diff<49)?diff+1:1);
+}
+
+document.fonts.ready.then(init);
+</script>
+</body>
+</html>
